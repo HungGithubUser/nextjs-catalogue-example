@@ -35,6 +35,7 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
           weightG: String(component.weightG),
           maxTempC: String(component.maxTempC),
           published: component.published ? 'on' : '',
+          version: String(component.version),
         }}
       />
     </>

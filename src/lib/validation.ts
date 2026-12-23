@@ -1,8 +1,6 @@
 // All input from outside (forms, URL) is parsed here with Zod.
 import { z } from 'zod'
-
-export const CATEGORIES = ['sensor', 'actuator', 'controller', 'connector'] as const
-export type Category = (typeof CATEGORIES)[number]
+import { CATEGORIES } from './categories'
 
 /** Form fields arrive as strings. "12" becomes 12; "", "1.5" and "abc" are errors. */
 function wholeNumber(min: number, max: number) {
@@ -22,12 +20,22 @@ export const componentInput = z.object({
     .string()
     .trim()
     .min(2, 'At least 2 characters')
-    .max(30)
+    .max(30, 'At most 30 characters')
     .regex(/^[A-Z0-9-]+$/, 'Capital letters, digits and dashes only'),
-  name: z.string().trim().min(3, 'At least 3 characters').max(80).regex(NO_NULL_BYTE),
+  name: z
+    .string()
+    .trim()
+    .min(3, 'At least 3 characters')
+    .max(80, 'At most 80 characters')
+    .regex(NO_NULL_BYTE),
   category: z.enum(CATEGORIES, 'Choose a category'),
-  manufacturer: z.string().trim().min(2, 'At least 2 characters').max(60).regex(NO_NULL_BYTE),
-  description: z.string().trim().max(500).regex(NO_NULL_BYTE),
+  manufacturer: z
+    .string()
+    .trim()
+    .min(2, 'At least 2 characters')
+    .max(60, 'At most 60 characters')
+    .regex(NO_NULL_BYTE),
+  description: z.string().trim().max(500, 'At most 500 characters').regex(NO_NULL_BYTE),
   weightG: wholeNumber(1, 100_000),
   maxTempC: wholeNumber(-100, 2_000),
   published: z.boolean(),
@@ -48,6 +56,9 @@ export type Filters = z.infer<typeof filterInput>
 export const savedIdInput = z.int().positive().max(2_147_483_647).nullable()
 
 export const idInput = z.string().regex(/^\d{1,9}$/).transform(Number)
+
+/** The version sent with the form. Versions start at 1, so a missing or wrong one (0) never matches. */
+export const versionInput = z.string().regex(/^\d{1,9}$/).transform(Number).catch(0)
 
 /** "3,7,12" becomes [3, 7, 12]. Exactly 2 or 3 different ids are allowed. */
 export const compareIdsInput = z

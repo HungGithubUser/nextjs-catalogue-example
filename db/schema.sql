@@ -34,6 +34,7 @@ create table components (
   weight_g      integer not null check (weight_g > 0),
   max_temp_c    integer not null,
   published     boolean not null default false,
+  version       integer not null default 1, -- goes up by 1 with every save
   updated_at    timestamptz not null default now()
 );
 

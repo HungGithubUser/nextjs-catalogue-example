@@ -5,9 +5,9 @@ import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
-import { saveComponent } from '@/db/queries'
+import { saveComponent, type SaveResult } from '@/db/queries'
 import { encodeRole, getRole, ROLE_COOKIE, ROLES } from '@/lib/session'
-import { componentInput, savedIdInput, type ComponentInput } from '@/lib/validation'
+import { componentInput, savedIdInput, versionInput, type ComponentInput } from '@/lib/validation'
 
 export type FormState = {
   message?: string
@@ -20,15 +20,7 @@ export async function saveComponentAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  // 1. Who is calling? Never trust that the UI hid the form.
-  const role = await getRole()
-  if (role !== 'editor') {
-    return { message: 'Only editors can save components.' }
-  }
-
-  // 2. Is the input valid? The bound id also travels through the browser.
-  const id = savedIdInput.safeParse(boundId)
-  if (!id.success) return { message: 'This component no longer exists.' }
+  // Every refusal below sends the typed text back. Without it, the form shows the stored data again.
   const text = (name: string) => String(formData.get(name) ?? '')
   const values = {
     partNumber: text('partNumber'),
@@ -40,8 +32,19 @@ export async function saveComponentAction(
     maxTempC: text('maxTempC'),
   }
   const published = formData.get('published') === 'on'
+  const version = text('version')
+  const refill = { ...values, published: published ? 'on' : '', version }
+
+  // 1. Who is calling? Never trust that the UI hid the form.
+  const role = await getRole()
+  if (role !== 'editor') {
+    return { message: 'Only editors can save components.', values: refill }
+  }
+
+  // 2. Is the input valid? The bound id also travels through the browser.
+  const id = savedIdInput.safeParse(boundId)
+  if (!id.success) return { message: 'This component no longer exists.', values: refill }
   const parsed = componentInput.safeParse({ ...values, published })
-  const refill = { ...values, published: published ? 'on' : '' }
   if (!parsed.success) {
     return {
       message: 'Please correct the marked fields.',
@@ -51,9 +54,9 @@ export async function saveComponentAction(
   }
 
   // 3. Write. The database checks the role again (grants + RLS).
-  let savedId: number | undefined
+  let result: SaveResult
   try {
-    savedId = await saveComponent(role, id.data, parsed.data)
+    result = await saveComponent(role, id.data, versionInput.parse(version), parsed.data)
   } catch (error) {
     if (isUniqueViolation(error)) {
       return {
@@ -62,13 +65,24 @@ export async function saveComponentAction(
         values: refill,
       }
     }
-    throw error
+    // For example no connection. The details belong in the server log, not in the browser.
+    console.error('Saving a component failed:', error)
+    return { message: 'The component could not be saved. Please try again.', values: refill }
   }
-  if (savedId === undefined) return { message: 'This component no longer exists.' }
+  if (result === 'missing') return { message: 'This component no longer exists.', values: refill }
+  if (result === 'changed') {
+    // The form keeps its old version number, so saving again is refused too.
+    return {
+      message:
+        'Someone else changed this component after you opened it, so nothing was saved. ' +
+        'Copy the text you want to keep, then open the edit page again.',
+      values: refill,
+    }
+  }
 
   // 4. Show the result. redirect() works by throwing, so it stays outside try/catch.
   revalidatePath('/', 'layout')
-  redirect(`/components/${savedId}`)
+  redirect(`/components/${result.id}`)
 }
 
 export async function switchRoleAction(formData: FormData): Promise<void> {

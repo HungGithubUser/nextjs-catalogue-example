@@ -1,5 +1,6 @@
 // All SQL of the app. Each function takes the role and runs under it,
 // so Row Level Security decides which rows come back.
+import 'server-only'
 import { and, asc, eq, ilike, inArray, or, type SQL } from 'drizzle-orm'
 import type { Role } from '@/lib/session'
 import type { ComponentInput, Filters } from '@/lib/validation'
@@ -49,20 +50,34 @@ export function getComponents(role: Role, ids: number[]): Promise<Component[]> {
   )
 }
 
-/** Inserts when id is null, otherwise updates. Returns the id, or undefined if no row matched. */
-export async function saveComponent(
+export type SaveResult = { id: number } | 'changed' | 'missing'
+
+/**
+ * Inserts when id is null, otherwise updates. The update only matches the version the
+ * editor opened, so a save by somebody else in the meantime is not overwritten.
+ */
+export function saveComponent(
   role: Role,
   id: number | null,
+  version: number,
   input: ComponentInput,
-): Promise<number | undefined> {
-  const rows = await withRole(role, (tx) =>
-    id === null
-      ? tx.insert(components).values(input).returning({ id: components.id })
-      : tx
-          .update(components)
-          .set({ ...input, updatedAt: new Date() })
-          .where(eq(components.id, id))
-          .returning({ id: components.id }),
-  )
-  return rows[0]?.id
+): Promise<SaveResult> {
+  return withRole(role, async (tx) => {
+    const saved =
+      id === null
+        ? await tx.insert(components).values(input).returning({ id: components.id })
+        : await tx
+            .update(components)
+            .set({ ...input, version: version + 1, updatedAt: new Date() })
+            .where(and(eq(components.id, id), eq(components.version, version)))
+            .returning({ id: components.id })
+    if (saved[0]) return saved[0]
+
+    // Nothing matched: either the version is old, or the component is gone.
+    const existing =
+      id === null
+        ? []
+        : await tx.select({ id: components.id }).from(components).where(eq(components.id, id))
+    return existing.length > 0 ? 'changed' : 'missing'
+  })
 }
