@@ -6,6 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveComponentAction } from '@/app/actions'
 import { closePool } from '@/db/client'
 import { encodeRole, ROLE_COOKIE } from '@/lib/session'
+import { resetData, runAsAdmin } from './reset-data'
 
 let cookieValue: string | undefined
 
@@ -24,8 +25,9 @@ vi.mock('next/navigation', () => ({
 
 const admin = new pg.Pool({ connectionString: process.env.ADMIN_DATABASE_URL })
 afterAll(() => Promise.all([admin.end(), closePool()]))
-beforeEach(() => {
+beforeEach(async () => {
   cookieValue = undefined
+  await resetData()
 })
 
 const PART = 'HS-3'
@@ -45,6 +47,7 @@ function form(overrides: Record<string, string> = {}) {
     weightG: '31',
     maxTempC: '85',
     published: 'on',
+    version: '1', // every seed row starts at version 1
     ...overrides,
   }
   for (const [name, value] of Object.entries(fields)) data.set(name, value)
@@ -58,7 +61,10 @@ describe('saveComponentAction called directly', () => {
 
     const result = await saveComponentAction(before.id, {}, form())
 
-    expect(result).toEqual({ message: 'Only editors can save components.' })
+    expect(result).toMatchObject({
+      message: 'Only editors can save components.',
+      values: { name: 'Changed by test' }, // the typed text comes back
+    })
     expect(await row()).toEqual(before)
   })
 
@@ -67,7 +73,10 @@ describe('saveComponentAction called directly', () => {
 
     const result = await saveComponentAction(null, {}, form({ partNumber: 'NEW-1' }))
 
-    expect(result).toEqual({ message: 'Only editors can save components.' })
+    expect(result).toMatchObject({
+      message: 'Only editors can save components.',
+      values: { name: 'Changed by test' }, // the typed text comes back
+    })
     expect(await count()).toBe(before)
   })
 
@@ -77,7 +86,10 @@ describe('saveComponentAction called directly', () => {
 
     const result = await saveComponentAction(before.id, {}, form())
 
-    expect(result).toEqual({ message: 'Only editors can save components.' })
+    expect(result).toMatchObject({
+      message: 'Only editors can save components.',
+      values: { name: 'Changed by test' }, // the typed text comes back
+    })
     expect(await row()).toEqual(before)
   })
 
@@ -102,7 +114,10 @@ describe('saveComponentAction called directly', () => {
 
       const result = await saveComponentAction(id as number, {}, form())
 
-      expect(result).toEqual({ message: 'This component no longer exists.' })
+      expect(result).toMatchObject({
+        message: 'This component no longer exists.',
+        values: { name: 'Changed by test' },
+      })
       expect(await count()).toBe(before)
     },
   )
@@ -130,5 +145,79 @@ describe('saveComponentAction called directly', () => {
       `REDIRECT /components/${before.id}`,
     )
     expect(await row()).toEqual({ id: before.id, name: 'Changed by test', weight_g: 31 })
+  })
+
+  it('keeps the typed text when the component is gone', async () => {
+    cookieValue = encodeRole('editor')
+
+    const result = await saveComponentAction(999, {}, form())
+
+    expect(result).toMatchObject({
+      message: 'This component no longer exists.',
+      values: { name: 'Changed by test' },
+    })
+  })
+
+  it('explains a text that is too long in plain words', async () => {
+    cookieValue = encodeRole('editor')
+    const tooLong = { partNumber: 'A'.repeat(31), name: 'a'.repeat(81), manufacturer: 'a'.repeat(61) }
+
+    const result = await saveComponentAction((await row()).id, {}, form(tooLong))
+
+    expect(result.fieldErrors).toEqual({
+      partNumber: ['At most 30 characters'],
+      name: ['At most 80 characters'],
+      manufacturer: ['At most 60 characters'],
+    })
+  })
+
+  it('of two saves from the same version, only one is stored', async () => {
+    cookieValue = encodeRole('editor')
+    const { id } = await row()
+
+    const results = await Promise.allSettled([
+      saveComponentAction(id, {}, form({ name: 'First editor' })),
+      saveComponentAction(id, {}, form({ name: 'Second editor' })),
+    ])
+
+    // The stored save ends in a redirect (a throw), so only the refused one has an answer.
+    const answers = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
+    expect(answers).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('Someone else changed this component'),
+      }),
+    ])
+    expect((await row()).name).not.toBe(answers[0]?.values?.name)
+  })
+
+  it.each(['', 'abc', '0', '2'])('refuses a version that is not the current one: %j', async (version) => {
+    cookieValue = encodeRole('editor')
+    const before = await row()
+
+    const result = await saveComponentAction(before.id, {}, form({ version }))
+
+    expect(result).toMatchObject({
+      message: expect.stringContaining('Someone else changed this component'),
+      values: { name: 'Changed by test', version },
+    })
+    expect(await row()).toEqual(before)
+  })
+
+  it('keeps the typed text when the database fails', async () => {
+    cookieValue = encodeRole('editor')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await runAsAdmin('revoke update on components from catalogue_editor')
+    try {
+      const result = await saveComponentAction((await row()).id, {}, form())
+
+      expect(result).toMatchObject({
+        message: 'The component could not be saved. Please try again.',
+        values: { name: 'Changed by test' },
+      })
+      expect(log).toHaveBeenCalledOnce() // the cause is in the server log, not in the browser
+    } finally {
+      await runAsAdmin('grant update on components to catalogue_editor')
+      log.mockRestore()
+    }
   })
 })

@@ -3,14 +3,16 @@
 // sent through the app's own login (catalogue_app). No UI is involved.
 import { sql } from 'drizzle-orm'
 import pg from 'pg'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closePool, withRole } from '@/db/client'
+import { resetData } from './reset-data'
 
 const admin = new pg.Pool({ connectionString: process.env.ADMIN_DATABASE_URL })
 // One connection only, so "the next user of this connection" is predictable.
 const appLogin = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 })
 
 afterAll(() => Promise.all([admin.end(), appLogin.end(), closePool()]))
+beforeEach(resetData)
 
 /** Hand-written SQL in one transaction, the way the app sets the role. No ORM. */
 async function rawAs(role: 'catalogue_viewer' | 'catalogue_editor' | null, text: string) {
@@ -111,5 +113,24 @@ describe('pooled connections', () => {
     const after = await rawAs(null, 'select current_user') // same connection (max: 1)
     expect(during.rows[0].current_user).toBe('catalogue_editor')
     expect(after.rows[0].current_user).toBe('catalogue_app')
+  })
+
+  it('withRole(): the role is gone as soon as its transaction ends', async () => {
+    const after = await withRole('editor', async (tx) => {
+      await tx.execute(sql`commit`)
+      return tx.execute(sql`select current_user`)
+    })
+    expect(after.rows[0]).toEqual({ current_user: 'catalogue_app' })
+  })
+})
+
+describe('configuration', () => {
+  it('says so when DATABASE_URL is missing', async () => {
+    vi.stubEnv('DATABASE_URL', undefined)
+    try {
+      await expect(withRole('viewer', async () => 'ran')).rejects.toThrow('DATABASE_URL is not set')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })

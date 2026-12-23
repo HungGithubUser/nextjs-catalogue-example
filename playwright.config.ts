@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
+process.loadEnvFile('.env') // ADMIN_DATABASE_URL, to put the seed data back before each test
+
 const PORT = 3100
 
 export default defineConfig({
