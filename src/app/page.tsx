@@ -1,9 +1,10 @@
 import Form from 'next/form'
-import Link from 'next/link'
 import { listComponents, listManufacturers } from '@/db/queries'
+import { CATEGORIES } from '@/lib/categories'
 import { getRole } from '@/lib/session'
-import { CATEGORIES, filterInput } from '@/lib/validation'
+import { filterInput } from '@/lib/validation'
 import { ComponentTable } from '@/ui/ComponentTable'
+import { SearchField } from '@/ui/SearchField'
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
@@ -16,31 +17,45 @@ export default async function CataloguePage({ searchParams }: Props) {
     listComponents(role, filters),
     listManufacturers(role),
   ])
+  // The manufacturer comes from the URL. If no component has it, the form must still show it.
+  if (filters.manufacturer && !manufacturers.includes(filters.manufacturer)) {
+    manufacturers.push(filters.manufacturer)
+  }
 
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold">Components</h1>
 
-      {/* A GET form: submitting it navigates to /?q=...  No state, no handler.
-          key: when the filters in the URL change (e.g. Reset), React builds the
-          form again, so the fields show the new defaultValue. */}
-      <Form action="/" key={JSON.stringify(filters)} className="mb-4 flex flex-wrap items-end gap-3">
-        <label className="flex flex-col text-sm">
+      {/* A GET form: submitting it navigates to /?q=...  No handler.
+          key on a select: when its filter in the URL changes (e.g. the back button), React builds
+          the select again, so it shows the new defaultValue. */}
+      <Form action="/" className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="flex max-w-full flex-col text-sm">
           Search
-          <input type="search" name="q" defaultValue={filters.q} className="input" />
+          <SearchField value={filters.q ?? ''} />
         </label>
-        <label className="flex flex-col text-sm">
+        <label className="flex max-w-full flex-col text-sm">
           Category
-          <select name="category" defaultValue={filters.category ?? ''} className="input">
+          <select
+            key={filters.category}
+            name="category"
+            defaultValue={filters.category ?? ''}
+            className="input"
+          >
             <option value="">All</option>
             {CATEGORIES.map((category) => (
               <option key={category}>{category}</option>
             ))}
           </select>
         </label>
-        <label className="flex flex-col text-sm">
+        <label className="flex max-w-full flex-col text-sm">
           Manufacturer
-          <select name="manufacturer" defaultValue={filters.manufacturer ?? ''} className="input">
+          <select
+            key={filters.manufacturer}
+            name="manufacturer"
+            defaultValue={filters.manufacturer ?? ''}
+            className="input"
+          >
             <option value="">All</option>
             {manufacturers.map((manufacturer) => (
               <option key={manufacturer}>{manufacturer}</option>
@@ -48,9 +63,10 @@ export default async function CataloguePage({ searchParams }: Props) {
           </select>
         </label>
         <button className="button">Apply</button>
-        <Link href="/" className="link py-1.5">
+        {/* A plain link loads the page again. That also clears choices that were not applied yet. */}
+        <a href="/" className="link py-1.5">
           Reset
-        </Link>
+        </a>
       </Form>
 
       <p className="mb-2 text-sm" role="status">

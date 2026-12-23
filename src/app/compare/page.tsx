@@ -26,38 +26,45 @@ export default async function ComparePage({ searchParams }: Props) {
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold">Compare components</h1>
+      {ids.success && found.length < ids.data.length && (
+        <p role="status" className="mb-4">
+          Some of the chosen components are not available.
+        </p>
+      )}
       {found.length < 2 ? (
         <p>Choose 2 or 3 components in the list to compare them.</p>
       ) : (
-        <table className="w-full border-collapse bg-white text-left text-sm">
-          <caption className="sr-only">Comparison of {found.length} components</caption>
-          <thead>
-            <tr className="border-b border-slate-300">
-              <td className="p-2" />
-              {found.map((component) => (
-                <th key={component.id} scope="col" className="p-2">
-                  <Link href={`/components/${component.id}`} className="link">
-                    {component.name}
-                  </Link>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {ROWS.map(([label, value]) => (
-              <tr key={label} className="border-b border-slate-200 align-top">
-                <th scope="row" className="p-2">
-                  {label}
-                </th>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse bg-white text-left text-sm">
+            <caption className="sr-only">Comparison of {found.length} components</caption>
+            <thead>
+              <tr className="border-b border-slate-300">
+                <td className="p-2" />
                 {found.map((component) => (
-                  <td key={component.id} className="p-2">
-                    {value(component)}
-                  </td>
+                  <th key={component.id} scope="col" className="p-2">
+                    <Link href={`/components/${component.id}`} className="link">
+                      {component.name}
+                    </Link>
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {ROWS.map(([label, value]) => (
+                <tr key={label} className="border-b border-slate-200 align-top">
+                  <th scope="row" className="p-2">
+                    {label}
+                  </th>
+                  {found.map((component) => (
+                    <td key={component.id} className="p-2">
+                      {value(component)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <p className="mt-4">
         <Link href="/" className="link">

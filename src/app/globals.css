@@ -1,8 +1,16 @@
 @import 'tailwindcss';
 
+@layer base {
+  h1,
+  p,
+  dd {
+    overflow-wrap: anywhere; /* a long name without spaces must not widen the page */
+  }
+}
+
 @layer components {
   .input {
-    @apply rounded border border-slate-400 bg-white px-2 py-1.5 text-slate-900;
+    @apply max-w-full rounded border border-slate-500 bg-white px-2 py-1.5 text-slate-900;
   }
   .button {
     @apply rounded bg-sky-800 px-3 py-1.5 font-medium text-white hover:bg-sky-900;
