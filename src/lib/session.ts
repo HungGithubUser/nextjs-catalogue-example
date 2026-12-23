@@ -1,5 +1,6 @@
 // Demo "session": the role lives in a signed cookie. There is no login.
 // The signature only stops a visitor from editing the cookie by hand.
+import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 
