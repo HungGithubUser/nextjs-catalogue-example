@@ -4,8 +4,8 @@ A small web catalogue of technical components: search, filter, compare, and an
 editor role that can create and change entries. Drafts are hidden from viewers
 by PostgreSQL Row Level Security, not only by the user interface.
 
-**Honest label.** This is a learning project, built in December 2026 with AI
-help, to learn the Next.js App Router on top of existing React, TypeScript and
+**Honest label.** This is a learning project from December 2026. Most of the
+code was written with AI tools; I use it to learn the Next.js App Router on top of existing React, TypeScript and
 PostgreSQL knowledge. It is not a product and was never in production. All
 components and manufacturers are invented.
 
