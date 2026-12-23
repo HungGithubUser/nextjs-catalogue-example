@@ -22,12 +22,18 @@ A Server Component is the default. It can be `async`, can query the database, an
 
 A Client Component starts with `'use client'`. It is rendered on the server once (HTML) and then again in the browser (hydration), where it can hold state.
 
-This app has two:
+This app has four:
 
 - `src/ui/ComponentTable.tsx` remembers which rows are ticked for comparing.
 - `src/ui/ComponentForm.tsx` uses `useActionState` to show errors.
+- `src/ui/SearchField.tsx` puts the search from the URL into the field when it changes, without losing the keyboard focus or text that is being typed.
+- `src/app/error.tsx` is shown when a page fails. React can only catch errors in a Client Component.
 
-Data goes one way: the server page passes plain props to the Client Component. Search and filter need no Client Component of our own: they are a GET form (`next/form`), and the state is the URL.
+What a Client Component imports is sent to the browser too. That is why the four categories have their own file, `src/lib/categories.ts`: the form needs them, but not Zod.
+
+The other way round, `import 'server-only'` in `src/db/client.ts`, `src/db/queries.ts` and `src/lib/session.ts` makes the build fail if a Client Component imports one of them.
+
+Data goes one way: the server page passes plain props to the Client Component. Search and filter are a GET form (`next/form`), and the state is the URL.
 
 ## Server Action
 
@@ -37,7 +43,21 @@ The steps: check the role, validate with Zod, write, then `revalidatePath` and `
 
 The role check is inside the action because anyone can send that POST by hand. Hiding the form protects nothing. If the check is forgotten, the database still refuses, because the viewer role has no write rights.
 
-On an error the action returns `{ message, fieldErrors, values }`. `useActionState` hands that to the form, which shows the errors and refills the fields.
+On an error the action returns `{ message, fieldErrors, values }`. `useActionState` hands that to the form, which shows the errors and refills the fields. Every refusal sends `values` back, also when the role is gone or the database fails. Without them React resets the form to the stored data and the typed text is lost.
+
+If the server cannot be reached at all, there is no answer to refill from: `src/app/error.tsx` replaces the form and the typed text is lost.
+
+### Two editors at the same time
+
+Each row has a `version`, a number that goes up by 1 with every save. The form sends the version it was opened with, and the update asks for it:
+
+```sql
+UPDATE components SET ..., version = 4 WHERE id = 6 AND version = 3;
+```
+
+If somebody else saved first, no row matches and nothing is overwritten. The action then checks whether the component still exists, to give the right message. The form keeps its old version, so pressing Save again is refused too.
+
+A number is safer here than `updated_at`: JavaScript dates have milliseconds, PostgreSQL has microseconds, so the two would often not be equal.
 
 ## Caching choice
 
@@ -69,13 +89,13 @@ COMMIT;
 
 Limit: `catalogue_app` may switch to the editor role. RLS guards against mistakes in queries, not against someone who can run any SQL as the app.
 
-## Eight interview questions
+## Nine interview questions
 
 1. **Why are drafts safe if a developer forgets `WHERE published`?**
    The policy `viewer_reads_published` filters in the database. → `db/schema.sql`, proof in `tests/rls.test.ts`
 
 2. **How do you stop the role leaking between pooled connections?**
-   `SET LOCAL` inside a transaction; a test shows it with raw SQL on one connection. → `src/db/client.ts`, `tests/rls.test.ts`
+   `SET LOCAL` inside a transaction; one test shows it with raw SQL on one connection, one with `withRole()` itself. → `src/db/client.ts`, `tests/rls.test.ts`
 
 3. **Can a viewer call the Server Action directly?**
    Yes, it is a public POST endpoint. So it checks the role itself. → `src/app/actions.ts`, `tests/action.test.ts`
@@ -92,5 +112,8 @@ Limit: `catalogue_app` may switch to the editor role. RLS guards against mistake
 7. **Why does a draft URL give a viewer 404 and not 403?**
    For the viewer role the row does not exist, so the page cannot tell "hidden" from "missing". It also does not reveal that a draft exists. → `src/app/components/[id]/page.tsx`
 
-8. **What would you change for production?**
-   Real login with sessions, migrations, pagination, a check against lost updates, and a manual accessibility test. → `README.md`, "What is left out"
+8. **What happens when two editors change the same component?**
+   The second save finds no row with its old version and is refused; the typed text stays. → `src/db/queries.ts`, `tests/action.test.ts`
+
+9. **What would you change for production?**
+   Real login with sessions, migrations, pagination, and a manual accessibility test. → `README.md`, "What is left out"
