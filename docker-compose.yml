@@ -1,0 +1,14 @@
+# Local demo database only. The password is a demo value, not a secret.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: demo_admin_password
+      POSTGRES_DB: catalogue
+    ports:
+      - "127.0.0.1:54330:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d catalogue"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
