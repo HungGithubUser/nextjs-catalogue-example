@@ -1,0 +1,26 @@
+# The same commands as in the README, on every push to main and every pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read # the job only reads the code
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: cp .env.example .env # demo values, no secrets
+      - run: docker compose up -d --wait
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:all # type check, integration tests, build, browser tests

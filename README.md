@@ -39,7 +39,7 @@ npx playwright install chromium   # once
 npm run typecheck
 npm test                          # 34 integration tests against the real database
 npm run test:e2e                  # production build + 33 browser tests (6 of them axe)
-npm run test:all                  # all of the above
+npm run test:all                  # all of the above; GitHub Actions runs it on every push to main
 ```
 
 The tests use the demo database and put the seed data back before each test, so
@@ -84,7 +84,7 @@ More detail, and questions to test your understanding: [LEARN.md](LEARN.md).
 - Loading pages: with a `loading.tsx` for the whole app, Next.js starts the answer before
   the query is done, so a hidden draft would answer 200 instead of 404.
 - ESLint: `eslint-config-next` 16.5 does not accept TypeScript 7 yet.
-- An error page for the header and layout, translations, CI, deployment.
+- An error page for the header and layout, translations, deployment.
 - RLS here protects against mistakes in the app's queries. It does not protect
   against an attacker who can run any SQL as the app login, because that login
   may switch to the editor role.
