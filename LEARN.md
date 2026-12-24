@@ -89,7 +89,7 @@ COMMIT;
 
 Limit: `catalogue_app` may switch to the editor role. RLS guards against mistakes in queries, not against someone who can run any SQL as the app.
 
-## Nine interview questions
+## Nine questions about the design
 
 1. **Why are drafts safe if a developer forgets `WHERE published`?**
    The policy `viewer_reads_published` filters in the database. → `db/schema.sql`, proof in `tests/rls.test.ts`
@@ -110,7 +110,7 @@ Limit: `catalogue_app` may switch to the editor role. RLS guards against mistake
    A Zod schema (`componentInput`), run in the action. The id is checked too, because it also comes back from the browser. Browser checks (`required`, `maxLength`) are only comfort. A form sends each line break as two characters (`\r\n`), so the action turns it back into one before Zod counts. → `src/lib/validation.ts`
 
 7. **Why does a draft URL give a viewer 404 and not 403?**
-   For the viewer role the row does not exist, so the page cannot tell "hidden" from "missing". It also does not reveal that a draft exists. → `src/app/components/[id]/page.tsx`
+   For the viewer role the row does not exist, so the page cannot tell "hidden" from "missing". The page itself says nothing about a draft, but ids count up, so a gap between public ids is a hint. → `src/app/components/[id]/page.tsx`
 
 8. **What happens when two editors change the same component?**
    The second save finds no row with its old version and is refused; the typed text stays. → `src/db/queries.ts`, `tests/action.test.ts`
