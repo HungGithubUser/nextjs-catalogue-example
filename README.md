@@ -72,14 +72,19 @@ More detail, and questions to test your understanding: [LEARN.md](LEARN.md).
 
 - Real authentication and user accounts.
 - Migrations: the schema is one SQL file that drops and recreates the table.
-- Pagination, sorting, delete, change history.
+- Pagination: the list sends every row. That is fine for 14 rows; in a test with 50,000
+  generated rows the page was 24 MB of HTML. It would be the first thing to add.
+- Sorting, delete, change history.
 - Merging: if two editors change the same component, the second save is refused and
   that editor has to open the page again. The app does not show the differences.
 - Length limits in the database: only the server validation checks them (for example
   500 characters for a description).
 - Full-text search: the search is a simple `ILIKE` over three columns.
 - Caching: every page is rendered per request.
-- Loading pages, an error page for the header and layout, translations, ESLint, CI, deployment.
+- Loading pages: with a `loading.tsx` for the whole app, Next.js starts the answer before
+  the query is done, so a hidden draft would answer 200 instead of 404.
+- ESLint: `eslint-config-next` 16.5 does not accept TypeScript 7 yet.
+- An error page for the header and layout, translations, CI, deployment.
 - RLS here protects against mistakes in the app's queries. It does not protect
   against an attacker who can run any SQL as the app login, because that login
   may switch to the editor role.
