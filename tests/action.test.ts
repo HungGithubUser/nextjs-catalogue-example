@@ -171,6 +171,18 @@ describe('saveComponentAction called directly', () => {
     })
   })
 
+  it('counts a line break as one character, like the browser does', async () => {
+    cookieValue = encodeRole('editor')
+    const { id } = await row()
+    const typed = 'x' + '\n'.repeat(20) + 'x'.repeat(479) // 500 characters
+
+    const sent = form({ description: typed.replaceAll('\n', '\r\n') }) // what a browser sends
+    await expect(saveComponentAction(id, {}, sent)).rejects.toThrow('REDIRECT')
+
+    const { rows } = await admin.query('select description from components where id = $1', [id])
+    expect(rows[0].description).toBe(typed)
+  })
+
   it('of two saves from the same version, only one is stored', async () => {
     cookieValue = encodeRole('editor')
     const { id } = await row()

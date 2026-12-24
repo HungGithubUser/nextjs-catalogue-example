@@ -107,7 +107,7 @@ Limit: `catalogue_app` may switch to the editor role. RLS guards against mistake
    Links can be shared, back and reload work, and the server can render the result. → `src/app/page.tsx`, `src/lib/validation.ts`
 
 6. **Where is validation, and why on the server?**
-   A Zod schema (`componentInput`), run in the action. The id is checked too, because it also comes back from the browser. Browser checks (`required`) are only comfort. → `src/lib/validation.ts`
+   A Zod schema (`componentInput`), run in the action. The id is checked too, because it also comes back from the browser. Browser checks (`required`, `maxLength`) are only comfort. A form sends each line break as two characters (`\r\n`), so the action turns it back into one before Zod counts. → `src/lib/validation.ts`
 
 7. **Why does a draft URL give a viewer 404 and not 403?**
    For the viewer role the row does not exist, so the page cannot tell "hidden" from "missing". It also does not reveal that a draft exists. → `src/app/components/[id]/page.tsx`

@@ -27,7 +27,7 @@ export async function saveComponentAction(
     name: text('name'),
     category: text('category'),
     manufacturer: text('manufacturer'),
-    description: text('description'),
+    description: text('description').replaceAll('\r\n', '\n'), // a form sends each line break as \r\n
     weightG: text('weightG'),
     maxTempC: text('maxTempC'),
   }

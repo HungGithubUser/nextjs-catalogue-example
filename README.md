@@ -37,8 +37,8 @@ npm run dev                   # http://localhost:3000
 ```sh
 npx playwright install chromium   # once
 npm run typecheck
-npm test                          # 33 integration tests against the real database
-npm run test:e2e                  # production build + 32 browser tests (6 of them axe)
+npm test                          # 34 integration tests against the real database
+npm run test:e2e                  # production build + 33 browser tests (6 of them axe)
 npm run test:all                  # all of the above
 ```
 
@@ -50,7 +50,7 @@ they can run in any order and more than once. Your own changes in it are lost.
 | `tests/rls.test.ts` | With hand-written SQL through the app's own database login, a viewer cannot read or update drafts, and the role does not stay on the connection. |
 | `tests/action.test.ts` | The Server Action refuses a viewer, a missing cookie and a forged cookie when called directly, and of two saves from the same version only one is stored. |
 | `e2e/catalogue.spec.ts` | Search and filter, compare, edit and create in a real browser; the edit form also without JavaScript; the error page. |
-| `e2e/form.spec.ts` | A refused save keeps what was typed and marks the wrong field; a second editor cannot overwrite the first. |
+| `e2e/form.spec.ts` | A refused save keeps what was typed and marks the wrong field; a line break counts as one character towards the limit of 500; a second editor cannot overwrite the first. |
 | `e2e/keyboard.spec.ts` | The keyboard focus stays where it was after a search, a role switch and "Clear selection". |
 | `e2e/a11y.spec.ts` | axe finds no violations on list, detail, compare and form; at 320 px wide the page does not scroll sideways. |
 
@@ -75,6 +75,8 @@ More detail, and questions to test your understanding: [LEARN.md](LEARN.md).
 - Pagination, sorting, delete, change history.
 - Merging: if two editors change the same component, the second save is refused and
   that editor has to open the page again. The app does not show the differences.
+- Length limits in the database: only the server validation checks them (for example
+  500 characters for a description).
 - Full-text search: the search is a simple `ILIKE` over three columns.
 - Caching: every page is rendered per request.
 - Loading pages, an error page for the header and layout, translations, ESLint, CI, deployment.

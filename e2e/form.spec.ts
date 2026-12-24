@@ -28,14 +28,21 @@ test('a failed save keeps the chosen category and the checkbox', async ({ page }
 test('a description that is too long is marked and explained', async ({ page }) => {
   await openInteractive(page, '/components/3/edit')
   const description = page.getByLabel('Description')
-  // The browser counts a line break as one character but sends two (\r\n), so this text
-  // passes maxLength={500} and is still too long for the server.
-  await description.fill('x' + '\n'.repeat(20) + 'x'.repeat(479))
+  // The browser stops at 500, so take its limit away to see the answer of the server.
+  await description.evaluate((field) => field.removeAttribute('maxlength'))
+  await description.fill('x'.repeat(501))
   await page.getByRole('button', { name: 'Save' }).click()
 
   await expect(formAlert(page)).toHaveText('Please correct the marked fields.')
   await expect(description).toHaveAttribute('aria-invalid', 'true')
   await expect(description).toHaveAccessibleDescription('At most 500 characters')
+})
+
+test('a description of 500 characters with line breaks is saved', async ({ page }) => {
+  await openInteractive(page, '/components/3/edit')
+  await page.getByLabel('Description').fill('x' + '\n'.repeat(20) + 'x'.repeat(479))
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page).toHaveURL(/\/components\/3$/)
 })
 
 test('after an error the focus is on the message, and a field keeps its own name', async ({ page }) => {
